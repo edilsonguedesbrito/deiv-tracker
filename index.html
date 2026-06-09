@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deriv Tracker</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Inter:wght@400;500;600&display=swap');
+  :root {
+    --bg: #0a0c10; --surface: #111318; --border: #1e2230;
+    --accent: #00d4aa; --accent-dim: rgba(0,212,170,0.12);
+    --red: #ff4d6a; --red-dim: rgba(255,77,106,0.1);
+    --text: #e8eaf0; --muted: #5a6070; --label: #8892a4;
+    --mono: 'IBM Plex Mono', monospace; --sans: 'Inter', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans);
+    min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 24px 16px 48px; }
+  header { width: 100%; max-width: 580px; display: flex; align-items: center; gap: 12px; margin-bottom: 32px; }
+  .logo-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+  header h1 { font-family: var(--mono); font-size: 15px; font-weight: 600; color: var(--accent); letter-spacing: 0.08em; text-transform: uppercase; }
+  header span { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-left: auto; }
+
+  /* Login */
+  .login-card { width: 100%; max-width: 440px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 40px 32px; text-align: center; }
+  .login-logo { font-size: 48px; margin-bottom: 16px; }
+  .login-card h2 { font-family: var(--mono); font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+  .login-card p { font-size: 13px; color: var(--muted); margin-bottom: 32px; line-height: 1.6; }
+  .btn-login { display: inline-flex; align-items: center; gap: 10px; background: var(--accent); color: #000;
+    font-family: var(--sans); font-weight: 700; font-size: 14px; padding: 14px 28px;
+    border-radius: 10px; border: none; cursor: pointer; transition: opacity 0.2s, transform 0.1s; text-decoration: none; }
+  .btn-login:hover { opacity: 0.88; }
+  .btn-login:active { transform: scale(0.97); }
+  .login-note { margin-top: 20px; font-size: 11px; color: var(--muted); font-family: var(--mono); }
+
+  /* Dashboard */
+  .dashboard { width: 100%; max-width: 580px; display: none; flex-direction: column; gap: 16px; }
+  .top-bar { display: flex; align-items: center; justify-content: space-between; }
+  .account-pill { display: flex; align-items: center; gap: 8px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 20px; padding: 6px 14px; font-family: var(--mono); font-size: 12px; color: var(--label); }
+  .account-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .btn-ghost { cursor: pointer; background: transparent; border: 1px solid var(--border);
+    color: var(--label); padding: 6px 14px; border-radius: 8px; font-size: 12px; font-family: var(--sans); transition: opacity 0.2s; }
+  .btn-ghost:hover { opacity: 0.7; }
+
+  /* Balance */
+  .balance-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 28px 24px; position: relative; overflow: hidden; }
+  .balance-card::after { content:''; position:absolute; top:-40px; right:-40px; width:160px; height:160px; border-radius:50%;
+    background: radial-gradient(circle, rgba(0,212,170,0.07) 0%, transparent 70%); pointer-events:none; }
+  .balance-label { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; }
+  .balance-value { font-family: var(--mono); font-size: 44px; font-weight: 700; color: var(--text); line-height: 1; margin-bottom: 4px; }
+  .balance-value .cur { font-size: 18px; color: var(--muted); margin-right: 6px; }
+  .balance-sub { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+  /* Stats */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 16px; }
+  .stat-card.full { grid-column: 1 / -1; }
+  .stat-label { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 10px; }
+  .stat-value { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--text); }
+  .stat-value.pos { color: var(--accent); } .stat-value.neg { color: var(--red); }
+  .badge { display: inline-block; margin-top: 6px; font-size: 11px; font-family: var(--mono); padding: 2px 8px; border-radius: 4px; }
+  .badge.pos { background: var(--accent-dim); color: var(--accent); }
+  .badge.neg { background: var(--red-dim); color: var(--red); }
+
+  /* Progress */
+  .progress-wrap { margin-top: 10px; }
+  .progress-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .progress-bg { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 2px; transition: width 0.6s ease; }
+  .progress-fill.pos { background: var(--accent); } .progress-fill.neg { background: var(--red); }
+
+  /* Transactions */
+  .section-row { display: flex; align-items: center; justify-content: space-between; }
+  .section-title { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; }
+  .last-upd { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+  .tx-list { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .tx-item { display: flex; align-items: center; padding: 13px 16px; border-bottom: 1px solid var(--border); gap: 12px; }
+  .tx-item:last-child { border-bottom: none; }
+  .tx-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+  .tx-icon.in { background: var(--accent-dim); } .tx-icon.out { background: var(--red-dim); }
+  .tx-info { flex: 1; min-width: 0; }
+  .tx-desc { font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tx-time { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+  .tx-amount { font-family: var(--mono); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .tx-amount.in { color: var(--accent); } .tx-amount.out { color: var(--red); }
+  .tx-empty { padding: 28px 16px; text-align: center; font-size: 13px; color: var(--muted); }
+
+  /* Loading */
+  .loading-overlay { display: none; position: fixed; inset: 0; background: rgba(10,12,16,0.8);
+    z-index: 100; align-items: center; justify-content: center; flex-direction: column; gap: 14px; }
+  .loading-overlay.show { display: flex; }
+  .spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-overlay p { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+  .error-banner { background: var(--red-dim); border: 1px solid var(--red); border-radius: 8px;
+    padding: 12px 16px; font-size: 13px; color: var(--red); font-family: var(--mono); display: none; }
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <p id="loadingText">Conectando...</p>
+</div>
+
+<header>
+  <div class="logo-dot"></div>
+  <h1>Deriv Tracker</h1>
+  <span id="headerDate"></span>
+</header>
+
+<!-- LOGIN -->
+<div class="login-card" id="loginCard">
+  <div class="login-logo">📈</div>
+  <h2>Entrar na Deriv</h2>
+  <p>Clique no botão abaixo para fazer login com sua conta Deriv. Você será redirecionado para a página oficial e voltará automaticamente.</p>
+  <a class="btn-login" id="loginBtn" href="#">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+    Entrar com Deriv
+  </a>
+  <div class="login-note">Você será redirecionado para app.deriv.com</div>
+</div>
+
+<!-- DASHBOARD -->
+<div class="dashboard" id="dashboard">
+  <div class="top-bar">
+    <div class="account-pill"><div class="dot"></div><span id="accountId">—</span></div>
+    <button class="btn-ghost" onclick="doLogout()">Sair</button>
+  </div>
+
+  <div class="error-banner" id="errorBanner"></div>
+
+  <div class="balance-card">
+    <div class="balance-label">Saldo atual</div>
+    <div class="balance-value"><span class="cur" id="currency">USD</span><span id="balance">0.00</span></div>
+    <div class="balance-sub" id="accountType">Conta real</div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-label">Entradas hoje</div>
+      <div class="stat-value pos" id="totalIn">+0.00</div>
+      <div class="badge pos" id="inCount">0 ops</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Saídas hoje</div>
+      <div class="stat-value neg" id="totalOut">-0.00</div>
+      <div class="badge neg" id="outCount">0 ops</div>
+    </div>
+    <div class="stat-card full">
+      <div class="stat-label">Resultado do dia</div>
+      <div class="stat-value" id="dailyResult">0.00</div>
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span class="badge pos" id="dailyPct" style="margin-top:0">0.00%</span>
+          <span style="font-size:11px;color:var(--muted);font-family:var(--mono)" id="opCount"></span>
+        </div>
+        <div class="progress-bg"><div class="progress-fill pos" id="progressBar" style="width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-row">
+    <div class="section-title">Operações do dia</div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span class="last-upd" id="lastUpd">—</span>
+      <button class="btn-ghost" onclick="refreshData()">↻ Atualizar</button>
+    </div>
+  </div>
+  <div class="tx-list" id="txList"><div class="tx-empty">Carregando...</div></div>
+</div>
+
+<script>
+// ── Config ──────────────────────────────────────────────────────
+const APP_ID = '33vyvpQ4h1hqXm10a0tP4';
+const REDIRECT = 'https://edilsonguedesbrito.github.io/deiv-tracker';
+const WS_URL = 'wss://ws.binaryws.com/websockets/v3?app_id=' + APP_ID;
+
+// ── State ────────────────────────────────────────────────────────
+let ws = null, token = null, transactions = [], currency = 'USD', balance = 0;
+
+// ── Init ─────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('headerDate').textContent =
+    new Date().toLocaleDateString('pt-BR', {weekday:'short', day:'2-digit', month:'short'});
+
+  // Build OAuth login URL
+  const oauthUrl = https://oauth.deriv.com/oauth2/authorize?app_id=${APP_ID}&redirect_uri=${encodeURIComponent(REDIRECT)}&response_type=token&scope=read+trade+trading_information+payments+admin;
+  document.getElementById('loginBtn').href = oauthUrl;
+
+  // Check if returning from OAuth (token in URL)
+  const params = new URLSearchParams(window.location.search);
+  const t1 = params.get('token1') || params.get('token');
+  if (t1) {
+    // Clean URL
+    window.history.replaceState({}, document.title, window.location.pathname);
+    sessionStorage.setItem('deriv_token', t1);
+    connectWS(t1);
+    return;
+  }
+
+  // Check saved session
+  const saved = sessionStorage.getItem('deriv_token');
+  if (saved) { connectWS(saved); return; }
+});
+
+// ── WebSocket ────────────────────────────────────────────────────
+function connectWS(tok) {
+  setLoading(true, 'Autenticando...');
+  token = tok;
+  ws = new WebSocket(WS_URL);
+
+  ws.onopen = () => ws.send(JSON.stringify({ authorize: token }));
+
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+
+    if (msg.msg_type === 'authorize') {
+      if (msg.error) { setLoading(false); showError('Sessão expirada. Faça login novamente.'); sessionStorage.removeItem('deriv_token'); showLogin(); return; }
+      const acc = msg.authorize;
+      balance = parseFloat(acc.balance);
+      currency = acc.currency;
+      document.getElementById('accountId').textContent = acc.loginid;
+      document.getElementById('currency').textContent = currency;
+      document.getElementById('balance').textContent = fmt(balance);
+      document.getElementById('accountType').textContent = acc.is_virtual ? 'Conta demo' : 'Conta real';
+      setLoading(false);
+      showDashboard();
+      loadStatement();
+      ws.send(JSON.stringify({ balance: 1, subscribe: 1 }));
+    }
+
+    if (msg.msg_type === 'statement') {
+      if (msg.error) return;
+      transactions = (msg.statement.transactions || []).map(t => ({
+        desc: fmtDesc(t.action_type, t.shortcode),
+        amount: parseFloat(t.amount),
+        time: t.transaction_time,
+      }));
+      updateStats();
+      renderTx();
+      document.getElementById('lastUpd').textContent = 'Atualizado ' + new Date().toLocaleTimeString('pt-BR');
+    }
+
+    if (msg.msg_type === 'balance') {
+      if (msg.error) return;
+      balance = parseFloat(msg.balance.balance);
+      document.getElementById('balance').textContent = fmt(balance);
+    }
+  };
+
+  ws.onerror = () => { setLoading(false); showError('Erro de conexão.'); };
+}
+
+function loadStatement() {
+  if (!ws || ws.readyState !== 1) return;
+  const from = Math.floor(new Date().setHours(0,0,0,0) / 1000);
+  ws.send(JSON.stringify({ statement: 1, description: 1, limit: 200, date_from: from }));
+}
+
+function refreshData() { loadStatement(); }
+
+// ── UI ────────────────────────────────────────────────────────────
+function showDashboard() {
+  document.getElementById('loginCard').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'flex';
+}
+
+function showLogin() {
+  document.getElementById('loginCard').style.display = 'block';
+  document.getElementById('dashboard').style.display = 'none';
+}
+
+function doLogout() {
+  if (ws) try { ws.close(); } catch(e){}
+  sessionStorage.removeItem('deriv_token');
+  token = null; transactions = [];
+  showLogin();
+}
+
+function updateStats() {
+  let tin = 0, tout = 0, ic = 0, oc = 0;
+  transactions.forEach(t => {
+    if (t.amount >= 0) { tin += t.amount; ic++; } else { tout += t.amount; oc++; }
+  });
+  const result = tin + tout;
+  const pct = tin > 0 ? (result / tin) * 100 : 0;
+
+  document.getElementById('totalIn').textContent = '+' + fmt(tin);
+  document.getElementById('totalOut').textContent = fmt(tout);
+  document.getElementById('inCount').textContent = ic + ' ops';
+  document.getElementById('outCount').textContent = oc + ' ops';
+
+  const re = document.getElementById('dailyResult');
+  re.textContent = (result >= 0 ? '+' : '') + fmt(result) + ' ' + currency;
+  re.className = 'stat-value ' + (result >= 0 ? 'pos' : 'neg');
+
+  const pe = document.getElementById('dailyPct');
+  pe.textContent = (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
+  pe.className = 'badge ' + (pct >= 0 ? 'pos' : 'neg');
+
+  const bar = document.getElementById('progressBar');
+  bar.style.width = Math.min(Math.abs(pct), 100) + '%';
+  bar.className = 'progress-fill ' + (result >= 0 ? 'pos' : 'neg');
+
+  document.getElementById('opCount').textContent = (ic + oc) + ' operações';
+}
+
+function renderTx() {
+  const el = document.getElementById('txList');
+  if (!transactions.length) { el.innerHTML = '<div class="tx-empty">Nenhuma operação hoje.</div>'; return; }
+  const sorted = [...transactions].sort((a, b) => b.time - a.time);
+  el.innerHTML = sorted.map(t => {
+    const isIn = t.amount >= 0;
+    const time = new Date(t.time * 1000).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+    return `<div class="tx-item">
+      <div class="tx-icon ${isIn ? 'in' : 'out'}">${isIn ? '↑' : '↓'}</div>
+      <div class="tx-info">
+        <div class="tx-desc">${esc(t.desc)}</div>
+        <div class="tx-time">${time}</div>
+      </div>
+      <div class="tx-amount ${isIn ? 'in' : 'out'}">${isIn ? '+' : ''}${fmt(t.amount)} ${currency}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── Helpers ───────────────────────────────────────────────────────
+function fmt(n) { return parseFloat(n).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fmtDesc(a, s) {
+  if (a === 'buy') return 'Compra' + (s ? ' · ' + s : '');
+  if (a === 'sell') return 'Venda' + (s ? ' · ' + s : '');
+  if (a === 'deposit') return 'Depósito';
+  if (a === 'withdrawal') return 'Saque';
+  return a || '—';
+}
+function setLoading(show, msg = '') {
+  document.getElementById('loadingOverlay').className = 'loading-overlay' + (show ? ' show' : '');
+  if (msg) document.getElementById('loadingText').textContent = msg;
+}
+function showError(msg) {
+  const el = document.getElementById('errorBanner');
+  el.textContent = msg; el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 5000);
+}
+</script>
+</body>
+</html>
